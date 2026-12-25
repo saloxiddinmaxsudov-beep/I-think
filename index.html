@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для тебя 🌸</title>
+<meta name="claude:search" content="Распускающийся розовый цветок, нарисованный словами «для тебя». Нажатие запускает раскрытие заново. Анимированная открытка на чёрном фоне.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<canvas aria-label="Цветок из слов «для тебя». Нажмите, чтобы он распустился снова" role="button" tabindex="0"></canvas>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;
+const c=document.querySelector('canvas'),g=c.getContext('2d');
+const TEXT='для*тебя*';
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,cw,ch,cols,rows,z,col,start=performance.now();
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+  cw=Math.max(4.4,Math.min(W,H)/88);ch=cw*1.55;
+  cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  z=new Float32Array(cols*rows);col=new Array(cols*rows);
+}
+addEventListener('resize',resize);resize();
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+// слои: лепестков, длина, ширина
+const LAYERS=[[3,.45,.28],[5,.65,.38],[6,.85,.46],[6,1.05,.52]];
+function draw(now){
+  const t=still?9:(now-start)/1000;
+  z.fill(-1e9);col.fill(null);
+  const rot=still?0:t*.18, view=.95; // наклон камеры
+  const sv=Math.sin(view),cv=Math.cos(view);
+  const S=Math.min(W*.53,H*.4);
+  LAYERS.forEach(([n,len,wid],l)=>{
+    const b=ease((t-(3-l)*.55)/3.2);
+    const tilt=1.48-b*(.25+l*.33);      // от горизонтали: бутон -> раскрыт
+    const curl=.55-l*.12;
+    for(let i=0;i<n;i++){
+      const phi=2*Math.PI*i/n+l*.55+rot, cp=Math.cos(phi), sp=Math.sin(phi);
+      for(let a=0;a<=60;a++){
+        const u=a/60;
+        const ang=tilt+curl*(u*u-.35);
+        const r=.04+len*u*Math.cos(ang), h=len*u*Math.sin(ang);
+        const half=wid*Math.pow(Math.sin(Math.PI*Math.min(.96,u*.9+.04)),.65);
+        for(let k=-30;k<=30;k++){
+          const v=k/30, side=v*half;
+          const x=r*cp-side*sp, y=r*sp+side*cp, hh=h+v*v*half*.35;
+          const sx=W/2+x*S, sy=H*.5-(hh*cv-y*sv)*S;
+          const depth=y*cv+hh*sv;
+          const gx=sx/cw|0, gy=sy/ch|0;
+          if(gx<0||gy<0||gx>=cols||gy>=rows)continue;
+          const idx=gy*cols+gx;
+          if(depth<=z[idx])continue;
+          z[idx]=depth;
+          const edge=Math.pow(Math.abs(v),4)*.5+Math.pow(u,5)*.6;
+          const light=Math.max(.12,Math.min(1,.18+u*.75+edge*.5+(i%2)*.08-l*.02));
+          const white=Math.min(1,Math.max(0,edge+(u-.75)*.8));
+          const R=255*light, G=(45+190*white)*light, B=(120+115*white)*light;
+          col[idx]=`rgb(${R|0},${G|0},${B|0})`;
+        }
+      }
+    }
+  });
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  g.font=`bold ${cw*1.55}px "Courier New",monospace`;g.textBaseline='top';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const f=col[y*cols+x];
+    if(f){g.fillStyle=f;g.fillText(TEXT[(x+y*3)%TEXT.length],x*cw,y*ch);}
+  }
+  if(!still)requestAnimationFrame(draw);
+}
+function replay(){start=performance.now();if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('light');}
+c.addEventListener('click',replay);
+c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')replay();});
+if(tg){tg.ready();tg.expand();}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
