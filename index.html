@@ -3,21 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Для тебя 🌸</title>
-<meta name="claude:search" content="Распускающийся розовый цветок, нарисованный словами «для тебя». Нажатие запускает раскрытие заново. Анимированная открытка на чёрном фоне.">
+<title>Бабушка, я тебя люблю 🌸</title>
+<meta name="claude:search" content="Распускающийся розовый цветок, нарисованный словами «бабушка я тебя люблю». Нажатие запускает раскрытие заново. Анимированная открытка на чёрном фоне.">
 <style>
 :root{color-scheme:dark;box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000}
-canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+#ny{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1em;padding:32px;text-align:center;background:rgba(0,0,0,.95);color:#fff3f7;font:22px/1.5 Georgia,serif;overflow:auto;animation:in 1.2s}
+#ny[hidden]{display:none}
+#ny h1{margin:0;font-size:30px;color:#ffd36b}
+#ny p{margin:0;max-width:20em}
+#ny button{font:inherit;font-size:18px;padding:10px 24px;border:0;border-radius:24px;background:#ff4f94;color:#000}
+@keyframes in{from{opacity:0}}
+#open{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));white-space:nowrap;font:18px Georgia,serif;padding:14px 26px;border:0;border-radius:28px;background:#ff4f94;color:#000;animation:in 1s}
+#open[hidden]{display:none}
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-<canvas aria-label="Цветок из слов «для тебя». Нажмите, чтобы он распустился снова" role="button" tabindex="0"></canvas>
+<canvas aria-label="Цветок из слов «бабушка я тебя люблю». Коснитесь, чтобы подсветить" role="button" tabindex="0"></canvas>
+<button id="open" type="button" hidden>Открыть поздравление 🎄</button>
+<div id="ny" hidden>
+<h1>С Новым годом, бабушка! 🎄</h1>
+<p>Пусть в новом году у тебя будет крепкое здоровье, спокойствие на душе и много радостных дней.</p>
+<p>Пусть дома всегда будет тепло, а рядом будут те, кто тебя любит.</p>
+<p>Всего тебе самого хорошего. Я тебя очень люблю ❤️</p>
+<button type="button">Посмотреть цветок ещё раз</button>
+</div>
 <script>
 const tg=window.Telegram&&Telegram.WebApp;
 const c=document.querySelector('canvas'),g=c.getContext('2d');
-const TEXT='для*тебя*';
+const TEXT='бабушка*я*тебя*люблю*';
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W,H,cw,ch,cols,rows,z,col,start=performance.now();
 function resize(){
@@ -30,19 +46,19 @@ function resize(){
 addEventListener('resize',resize);resize();
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 // слои: лепестков, длина, ширина
-const LAYERS=[[3,.45,.28],[5,.65,.38],[6,.85,.46],[6,1.05,.52]];
+const LAYERS=[[4,.34,.17],[6,.62,.21],[7,.9,.25],[8,1.2,.28]];
 function draw(now){
   const t=still?9:(now-start)/1000;
   z.fill(-1e9);col.fill(null);
-  const rot=still?0:t*.18, view=.95; // наклон камеры
+  const rot=still?0:t*.18, view=1.12; // наклон камеры
   const sv=Math.sin(view),cv=Math.cos(view);
-  const S=Math.min(W*.53,H*.4);
+  const S=Math.min(W*.39,H*.38);
   LAYERS.forEach(([n,len,wid],l)=>{
     const b=ease((t-(3-l)*.55)/3.2);
-    const tilt=1.48-b*(.25+l*.33);      // от горизонтали: бутон -> раскрыт
+    const tilt=1.48-b*(.28+l*.34);      // от горизонтали: бутон -> раскрыт
     const curl=.55-l*.12;
     for(let i=0;i<n;i++){
-      const phi=2*Math.PI*i/n+l*.55+rot, cp=Math.cos(phi), sp=Math.sin(phi);
+      const phi=2*Math.PI*i/n+l*.63+rot, cp=Math.cos(phi), sp=Math.sin(phi);
       for(let a=0;a<=60;a++){
         const u=a/60;
         const ang=tilt+curl*(u*u-.35);
@@ -58,11 +74,11 @@ function draw(now){
           const idx=gy*cols+gx;
           if(depth<=z[idx])continue;
           z[idx]=depth;
-          const edge=Math.pow(Math.abs(v),4)*.5+Math.pow(u,5)*.6;
-          const light=Math.max(.12,Math.min(1,.18+u*.75+edge*.5+(i%2)*.08-l*.02));
-          const white=Math.min(1,Math.max(0,edge+(u-.75)*.8));
+          const rim=Math.abs(v)>.82||u>.93;
+          const light=rim?1:.3+u*u*.5+(i%2)*.06;
+          const white=rim?.75:0;
           const R=255*light, G=(45+190*white)*light, B=(120+115*white)*light;
-          col[idx]=`rgb(${R|0},${G|0},${B|0})`;
+          col[idx]=[R,G,B];
         }
       }
     }
@@ -71,12 +87,45 @@ function draw(now){
   g.font=`bold ${cw*1.55}px "Courier New",monospace`;g.textBaseline='top';
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
     const f=col[y*cols+x];
-    if(f){g.fillStyle=f;g.fillText(TEXT[(x+y*3)%TEXT.length],x*cw,y*ch);}
+    if(f){
+      const q=Math.max(0,1-(now-(lit.get(y*cols+x)??-1e9))/2200);
+      g.fillStyle=`rgb(${f[0]+(255-f[0])*q|0},${f[1]+(140-f[1])*q|0},${f[2]+(195-f[2])*q|0})`;
+      g.shadowColor='#ff4f94';g.shadowBlur=q>0?9*q:0;
+      g.fillText(TEXT[(x+y*3)%TEXT.length],x*cw,y*ch);
+    }
   }
   if(!still)requestAnimationFrame(draw);
 }
 function replay(){start=performance.now();if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('light');}
-c.addEventListener('click',replay);
+const lit=new Map();
+const card=document.getElementById('ny');
+function greet(){card.hidden=false;}
+card.querySelector('button').onclick=()=>{card.hidden=true;replay();};
+const open_=document.getElementById('open');
+open_.onclick=greet;
+setTimeout(()=>{open_.hidden=false;},2500);
+function light(e){
+  const b=c.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
+  const hit=col[(y/ch|0)*cols+(x/cw|0)];
+  if(e.type==='pointerdown'){
+    if(!hit)replay(); else if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('soft');
+  }
+  // зажигаем всё слово под пальцем (от звёздочки до звёздочки)
+  const gx=x/cw|0, gy=y/ch|0, star=i=>TEXT[(i+gy*3)%TEXT.length]==='*';
+  if(hit){
+    const now=performance.now();
+    for(let dy=-3;dy<=3;dy++){
+      const row=gy+dy, at=i=>TEXT[(i+row*3+TEXT.length*9)%TEXT.length]==='*';
+      let l=gx-7+Math.abs(dy), r=gx+7-Math.abs(dy);
+      while(l>0&&!at(l-1))l--;
+      while(r<cols-1&&!at(r+1))r++;
+      for(let i=Math.max(0,l);i<=Math.min(cols-1,r);i++)lit.set(row*cols+i,now);
+    }
+  }
+  if(still){requestAnimationFrame(draw);setTimeout(()=>requestAnimationFrame(draw),1500);}
+}
+c.addEventListener('pointerdown',light);
+c.addEventListener('pointermove',e=>{if(e.pressure>0||e.buttons)light(e);});
 c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')replay();});
 if(tg){tg.ready();tg.expand();}
 requestAnimationFrame(draw);
